@@ -471,5 +471,127 @@ setTimeout(burst, 3000);
 })();
 
 </script>
+<!-- Elemento de audio (reemplaza TU_ID_DE_GOOGLE_DRIVE o usa una ruta como "musica.mp3") -->
+<audio id="bg-music" preload="auto" loop playsinline crossorigin="anonymous"
+       data-drive-url="https://drive.google.com/file/d/TU_ID_DE_GOOGLE_DRIVE/view?usp=sharing">
+  <!-- Si usas un archivo MP3 alojado directamente, pon su URL en src -->
+  <source src="" type="audio/mpeg">
+</audio>
+
+<!-- Botón flotante de control de música -->
+<button type="button" class="music-btn" id="music-toggle" aria-pressed="false" aria-label="Reproducir música de fondo">
+  <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="music-label">Música</span>
+</button>
+
+<script>
+(() => {
+  const audio = document.getElementById("bg-music");
+  const btn = document.getElementById("music-toggle");
+  if (!audio || !btn) return;
+
+  const labelEl = btn.querySelector(".music-label");
+
+  // Convierte enlaces de visualización de Google Drive a enlace directo si se usa data-drive-url
+  function resolveAudioSource() {
+    const sourceTag = audio.querySelector("source");
+    const currentSrc = audio.getAttribute("src") || (sourceTag && sourceTag.getAttribute("src")) || "";
+    const driveUrl = audio.dataset.driveUrl || "";
+
+    if (!currentSrc && driveUrl) {
+      const match = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        const directUrl = `https://drive.google.com/uc?export=download&id=${match[1]}`;
+        if (sourceTag) {
+          sourceTag.src = directUrl;
+          audio.load();
+        } else {
+          audio.src = directUrl;
+        }
+      }
+    }
+  }
+
+  function updateUI(isPlaying) {
+    btn.classList.toggle("playing", isPlaying);
+    btn.setAttribute("aria-pressed", String(isPlaying));
+    btn.setAttribute("aria-label", isPlaying ? "Pausar música de fondo" : "Reproducir música de fondo");
+    if (labelEl) {
+      labelEl.textContent = isPlaying ? "Pausar" : "Música";
+    }
+  }
+
+  let userPaused = false;
+
+  async function tryPlayAudio(isAutoAttempt = false) {
+    if (isAutoAttempt && userPaused) return false;
+    resolveAudioSource();
+
+    const hasSrc = Boolean(audio.currentSrc || (audio.querySelector("source") && audio.querySelector("source").getAttribute("src")));
+    if (!hasSrc) return false;
+
+    try {
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        await playPromise;
+      }
+      updateUI(true);
+      removeUnlockListeners();
+      return true;
+    } catch (err) {
+      updateUI(false);
+      return false;
+    }
+  }
+
+  function pauseAudio(byUser = false) {
+    if (byUser) userPaused = true;
+    audio.pause();
+    updateUI(false);
+  }
+
+  // Respaldo al primer toque o clic en cualquier parte de la pantalla
+  function unlockOnFirstInteraction() {
+    if (userPaused) {
+      removeUnlockListeners();
+      return;
+    }
+    tryPlayAudio(true);
+  }
+
+  function addUnlockListeners() {
+    document.addEventListener("pointerdown", unlockOnFirstInteraction, { passive: true });
+    document.addEventListener("click", unlockOnFirstInteraction, { passive: true });
+    document.addEventListener("keydown", unlockOnFirstInteraction, { passive: true });
+  }
+
+  function removeUnlockListeners() {
+    document.removeEventListener("pointerdown", unlockOnFirstInteraction);
+    document.removeEventListener("click", unlockOnFirstInteraction);
+    document.removeEventListener("keydown", unlockOnFirstInteraction);
+  }
+
+  // Botón como interruptor pausar / activar
+  btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (audio.paused) {
+      userPaused = false;
+      tryPlayAudio(false);
+    } else {
+      pauseAudio(true);
+    }
+  });
+
+  audio.addEventListener("play", () => updateUI(true));
+  audio.addEventListener("pause", () => updateUI(false));
+
+  // Intento inicial de autoplay al cargar la página
+  window.addEventListener("DOMContentLoaded", () => {
+    resolveAudioSource();
+    addUnlockListeners();
+    tryPlayAudio(true);
+  });
+})();
+</script>
 </body>
 </html>
